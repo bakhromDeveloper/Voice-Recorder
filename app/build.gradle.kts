@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "uz.bakhrom.app.voicerecorder"
+    namespace = "uz.bakhrom.voicerecorder"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "uz.bakhrom.app.voicerecorder"
+        applicationId = "uz.bakhrom.voicerecorder"
         minSdk = 24
         targetSdk = 36
         versionCode = 2
