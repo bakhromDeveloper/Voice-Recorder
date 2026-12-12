@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Voice Recorder</string>
+    <string name="call_access_label">Voice Recorder call access</string>
+    <string name="call_access_description">Lets Voice Recorder keep using the microphone while a phone call is in progress, so the call recording is not silent. It does not read or control anything on the screen.</string>
 </resources>
