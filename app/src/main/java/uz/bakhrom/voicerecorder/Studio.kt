@@ -1,5 +1,6 @@
 package uz.bakhrom.voicerecorder
 
+import android.util.Log
 import android.app.Application
 import android.content.ContentValues
 import android.content.Context
@@ -65,6 +66,8 @@ class Studio(private val context: Application) {
     var losslessExport by mutableStateOf(prefs.getBoolean("lossless", false))
         private set
     var callRecordingEnabled by mutableStateOf(prefs.getBoolean("calls", false))
+        private set
+    var callImportEnabled by mutableStateOf(prefs.getBoolean("callImport", false))
         private set
 
     // Recording
@@ -163,6 +166,64 @@ class Studio(private val context: Application) {
         callRecordingEnabled = enabled
         prefs.edit().putBoolean("calls", enabled).apply()
         SessionService.sync(context)
+    }
+
+    /**
+     * Turns the automatic import of the phone's own call recordings on or off. Only recordings
+     * made after the switch was turned on are imported, never the existing history.
+     */
+    fun updateCallImport(enabled: Boolean) {
+        callImportEnabled = enabled
+        val edit = prefs.edit().putBoolean("callImport", enabled)
+        if (enabled) edit.putLong("callImportSince", System.currentTimeMillis() / 1000)
+        edit.apply()
+    }
+
+    private var scanningCalls = false
+
+    /**
+     * Looks for new files written by the phone's built-in call recorder and adds them to the
+     * library. Must be called on the main thread; [onDone] receives the number of imported tracks.
+     */
+    fun importSystemCallRecordings(onDone: (Int) -> Unit = {}) {
+        if (!callImportEnabled || scanningCalls) { onDone(0); return }
+        scanningCalls = true
+        scope.launch {
+            val since = prefs.getLong("callImportSince", Long.MAX_VALUE)
+            val known = prefs.getStringSet("callImportDone", emptySet())!!
+            val added = withContext(Dispatchers.IO) {
+                runCatching {
+                    SystemCallRecordings.findNew(context, since, known).mapNotNull { rec ->
+                        val file = File(store.dir, "${UUID.randomUUID()}.wav")
+                        val duration = runCatching {
+                            Importer.decodeToWav(context, rec.uri, file)
+                            Wav.readInfo(file).durationMs
+                        }.onFailure { Log.w("CallImport", "Cannot decode ${rec.title}", it) }.getOrDefault(0)
+                        if (duration <= 0) {
+                            file.delete()
+                            null
+                        } else {
+                            rec to Track(
+                                id = UUID.randomUUID().toString(),
+                                title = rec.title,
+                                createdAt = rec.addedAtMs,
+                                durationMs = duration,
+                                fileName = file.name,
+                                imported = true,
+                            )
+                        }
+                    }
+                }.onFailure { Log.w("CallImport", "Scan failed", it) }.getOrDefault(emptyList())
+            }
+            if (added.isNotEmpty()) {
+                added.sortedBy { it.second.createdAt }.forEach { tracks.add(0, it.second) }
+                store.save(tracks)
+                prefs.edit().putStringSet("callImportDone", known + added.map { it.first.id }).apply()
+                message = if (added.size == 1) "Call recording added to the library" else "${added.size} call recordings added to the library"
+            }
+            scanningCalls = false
+            onDone(added.size)
+        }
     }
 
     // ---- Call recording (driven by SessionService) ----

@@ -31,6 +31,12 @@ import uz.bakhrom.voicerecorder.ui.TrackScreen
 import uz.bakhrom.voicerecorder.ui.VoiceRecorderTheme
 
 class MainActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        // Catch up on call recordings made while the app was not running.
+        (application as App).studio.importSystemCallRecordings()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -77,6 +83,23 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                // Importing the phone's own call recordings needs read access to audio files; the phone
+                // state is optional and only lets the import run right after a call instead of on next launch.
+                val audioPermission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+                val importPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+                    if (result[audioPermission] != false) vm.updateCallImport(true)
+                    else vm.message = "Access to audio files is required to import call recordings"
+                }
+                val onCallImportChange = { enabled: Boolean ->
+                    if (!enabled) {
+                        vm.updateCallImport(false)
+                    } else {
+                        val wanted = listOf(audioPermission, Manifest.permission.READ_PHONE_STATE)
+                        val missing = wanted.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+                        if (missing.isEmpty()) vm.updateCallImport(true) else importPermissions.launch(missing.toTypedArray())
+                    }
+                }
+
                 BackHandler(enabled = vm.screen != Screen.Record) { vm.back() }
 
                 LaunchedEffect(vm.message) {
@@ -90,7 +113,7 @@ class MainActivity : ComponentActivity() {
                     when (vm.screen) {
                         Screen.Record -> RecordScreen(vm, onRecordClick)
                         Screen.Library -> LibraryScreen(vm)
-                        Screen.Settings -> SettingsScreen(vm, onCallRecordingChange)
+                        Screen.Settings -> SettingsScreen(vm, onCallRecordingChange, onCallImportChange)
                         is Screen.Details -> vm.currentTrack?.let { TrackScreen(vm, it) }
                     }
                     if (vm.busy) {

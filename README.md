@@ -33,7 +33,7 @@ Only the *functionality* is modeled on it. The interface, the icon, the preset n
 | Live streaming (Twitch, YouTube) | ❌ not implemented |
 | SoundCloud / Instagram integration, hashtags | ❌ not implemented |
 | — | ➕ recording and playback in the background |
-| — | ➕ automatic call recording |
+| — | ➕ automatic call recording, and import of the phone's own two-sided call recordings |
 
 ## Screenshots
 
@@ -117,7 +117,23 @@ All tools change only the track's settings; the original WAV is never modified. 
 
 ### 7. Call recording
 
-Off by default. Switch on **Settings → Record calls**; the app then asks for the phone-state permission.
+There are two ways, both off by default, both switched on in **Settings → Calls**.
+
+#### a) Import the phone's own call recordings — both sides, clear
+
+Many phones (for example Samsung in a lot of regions) have a call recorder built into the Phone app. It records the call line itself, so **both you and the other person are clear** — something Android does not allow an ordinary app to do.
+
+With **Import phone's call recordings** on:
+
+- When a call ends, the app looks for the new file the phone's recorder saved (a `Call` folder, e.g. `Recordings/Call` on Samsung) and adds it to the Library under the same name, marked "imported".
+- It happens in the background, even if the app is not running; anything missed is picked up the next time the app is opened.
+- The recording is copied into the app as a WAV track, so Style, Noise reduction, Tone, Boost, Trim and export all work on it. The phone's own file is left untouched.
+- Only calls recorded after the switch was turned on are imported — never the existing history.
+- Requires: call recording enabled in the Phone app's own settings, and the "music and audio" permission (plus phone state, to react right when the call ends).
+
+#### b) Record with the microphone
+
+For phones without a built-in recorder. Switch on **Record calls with the microphone**; the app then asks for the phone-state permission.
 
 - While the switch is on, a small ongoing notification ("Call recording is on") is shown and the app watches the phone state.
 - When a call is answered or dialed, a recording starts automatically; when the call ends, it is saved to the Library as **"Call 12 Dec, 14:22"**.
@@ -137,7 +153,8 @@ Off by default. Switch on **Settings → Record calls**; the app then asks for t
 | --- | --- |
 | **Countdown** | 3-2-1 countdown before a recording starts |
 | **Lossless export** | Export WAV instead of AAC (.m4a) |
-| **Record calls** | Automatic call recording (see above) |
+| **Import phone's call recordings** | Add each new recording made by the phone's built-in call recorder to the library (both sides of the call) |
+| **Record calls with the microphone** | Automatic microphone recording during calls (see above) |
 | **Microphone access during calls** | Status of the accessibility service and a shortcut to enable it (shown when call recording is on) |
 
 ## How it works
@@ -169,6 +186,7 @@ uz.bakhrom.voicerecorder
 ├── MainActivity.kt        Compose host, permissions, screen switching
 ├── SessionService.kt      Foreground service: background sessions and call detection
 ├── CallAccessService.kt   Empty accessibility service for mic access during calls
+├── SystemCallRecordings.kt  Finds and imports the phone's own call recordings (receiver + job)
 ├── audio/
 │   ├── Recorder.kt        Microphone → WAV, level and clipping callbacks
 │   ├── Fx.kt              Style presets, Fx settings, Biquad filter, FxChain
@@ -193,9 +211,10 @@ uz.bakhrom.voicerecorder
 | `RECORD_AUDIO` | Recording |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Recording and playback in the background |
 | `POST_NOTIFICATIONS` | The background-session notification (optional) |
-| `READ_PHONE_STATE` | Only for call recording: to know when a call starts and ends |
+| `READ_PHONE_STATE` | Only for call recording / import: to know when a call starts and ends |
+| `READ_MEDIA_AUDIO` (`READ_EXTERNAL_STORAGE` before Android 13) | Only for importing the phone's own call recordings |
 
-No storage, contacts or network permissions. Nothing leaves the device unless you share a file yourself.
+No contacts or network permissions. Nothing leaves the device unless you share a file yourself.
 
 ## Build and run
 
@@ -210,7 +229,8 @@ cd Voice-Recorder
 ## Known limitations
 
 - Audio only: no video recording or live streaming.
-- Call recording was verified with a simulated call on the emulator (start / stop / save). How much of the other side is audible depends on the device.
+- Microphone call recording was verified with a simulated call on the emulator (start / stop / save). How much of the other side is audible depends on the device.
+- Import of the phone's call recordings was verified on the emulator with a simulated call and a test file in `Recordings/Call`; it relies on the phone saving its recordings in a folder named `Call`.
 - The sound tools were checked for function, not tuned by ear against a reference.
 
 ## Author

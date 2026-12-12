@@ -39,7 +39,7 @@ import uz.bakhrom.voicerecorder.CallAccessService
 import uz.bakhrom.voicerecorder.Studio
 
 @Composable
-fun SettingsScreen(vm: Studio, onCallRecordingChange: (Boolean) -> Unit) {
+fun SettingsScreen(vm: Studio, onCallRecordingChange: (Boolean) -> Unit, onCallImportChange: (Boolean) -> Unit) {
     val context = LocalContext.current
     // The accessibility switch lives in system settings, so re-read it while this screen is open.
     var callAccess by remember { mutableStateOf(CallAccessService.isEnabled(context)) }
@@ -69,7 +69,22 @@ fun SettingsScreen(vm: Studio, onCallRecordingChange: (Boolean) -> Unit) {
         Spacer(Modifier.height(22.dp))
         Text("CALLS", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
         SettingRow(
-            "Record calls", "Start a recording automatically when a phone call begins and save it when the call ends",
+            "Import phone's call recordings",
+            "If the phone has its own call recorder (it captures both sides), add each new recording to the library automatically",
+            vm.callImportEnabled, onCallImportChange,
+        )
+        if (vm.callImportEnabled) {
+            Text(
+                "Turn on call recording in the Phone app's settings. Only calls recorded from now on are imported; " +
+                    "the phone's own files are left untouched.",
+                color = Muted, fontSize = 13.sp, modifier = Modifier.padding(8.dp),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        SettingRow(
+            "Record calls with the microphone",
+            "Start a recording automatically when a phone call begins and save it when the call ends. " +
+                "Not needed when the import above is on",
             vm.callRecordingEnabled, onCallRecordingChange,
         )
         if (vm.callRecordingEnabled) {
